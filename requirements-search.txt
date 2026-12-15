@@ -1,0 +1,23 @@
+# Lecture search, in its own environment so it can't disturb the downloader/transcriber.
+#   uv venv --python 3.12 %USERPROFILE%\.venvs\lecture-search
+#   uv pip install --python %USERPROFILE%\.venvs\lecture-search\Scripts\python.exe torch --index-url https://download.pytorch.org/whl/cu128
+#   uv pip install --python %USERPROFILE%\.venvs\lecture-search\Scripts\python.exe -r requirements-search.txt
+sentence-transformers   # BGE-M3 meaning search
+bm25s                   # keyword ranking
+srt                     # subtitle parsing
+flask                   # local server, video Range requests
+deep-translator         # Hebrew <-> English query variations
+av                      # video frames for screen indexing
+pypdfium2               # slide PDF pages and their text
+pillow
+# Also needed to read screens that are not slides: Tesseract (winget install UB-Mannheim.TesseractOCR)
+# with heb.traineddata and eng.traineddata from github.com/tesseract-ocr/tessdata_best
+# in %USERPROFILE%\.cache\lecture-search\tessdata
+requests
+# Optional, for homework descriptions and chapter titles (homework.py, chapters.py), in
+# %USERPROFILE%\.cache\lecture-search\llm:
+#   llama.cpp Windows CUDA build (llama-b*-bin-win-cuda-13.5-x64.zip + cudart-llama-bin-win-cuda-13.5-x64.zip
+#   from github.com/ggml-org/llama.cpp/releases) unzipped into llm\llama.cpp
+#   Hebatron.i1-IQ4_XS.gguf (18 GB) from huggingface.co/mradermacher/Hebatron-i1-GGUF (Apache-2.0)
+# Without them everything else works; problem sets are listed without the AI descriptions.
+selenium>=4.27.1        # imported by update_cookies_and_run_moodle_dl (shared folder settings)

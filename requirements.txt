@@ -1,0 +1,8 @@
+selenium>=4.27.1
+yt-dlp
+moodle-dl
+faster-whisper
+av<19  # av 19 breaks faster-whisper 1.2.1 (metadata_errors)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12==9.*
+notebooklm-py[browser]==0.8.6  # unofficial; pinned because Google changes break it

@@ -1,0 +1,14 @@
+{
+  "_comment": "Copy to config.json and fill in. Environment variables win over this file. Nothing here is tied to a specific university.",
+  "courses_dir": "C:/path/to/your/courses",
+  "downloader": "manual",
+  "courses": [],
+  "languages": ["en", "he"],
+  "prompt_lang": "he",
+  "whisper_model": "ivrit-ai/whisper-large-v3-turbo-ct2",
+  "whisper_language": "he",
+  "whisper_device": "cuda",
+  "whisper_compute_type": "float16",
+  "semester_label": "",
+  "excluded_courses": []
+}

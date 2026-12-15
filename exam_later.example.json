@@ -1,0 +1,13 @@
+{
+  "_about": "EXAMPLE / format template — synthetic data. Copy to exam_later.json with your own hand-read needs (never solutions). later_topics: course prefix -> topic -> week-folder pattern that will teach it. needs: exam file stem -> question number -> topics still to come.",
+  "later_topics": {
+    "Example Course 2": {
+      "Topic taught later in the course": "topic pattern|another pattern"
+    }
+  },
+  "needs": {
+    "EXAMPLE-2024-Exam-A": {
+      "1": ["Topic taught later in the course"]
+    }
+  }
+}

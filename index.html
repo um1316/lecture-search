@@ -1,0 +1,1302 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lecture Search</title>
+<link rel="icon" href="data:,">
+<style>
+  @font-face { font-family: Heebo; font-weight: 400 700; font-display: swap; src: url(/assets/fonts/heebo-hebrew.woff2) format("woff2");
+    unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+  @font-face { font-family: Heebo; font-weight: 400 700; font-display: swap; src: url(/assets/fonts/heebo-latin.woff2) format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: Heebo; font-weight: 400 700; font-display: swap; src: url(/assets/fonts/heebo-latin-ext.woff2) format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  /* A lecture hall with the lights dimmed: slate everywhere, the video is the only bright thing, and whiteboard
+     marker inks are the only colours, each with one job: red = where you are, blue = act, green = done / trusted context. */
+  :root {
+    color-scheme: dark;
+    --hall: oklch(22.5% .014 230);
+    --panel: oklch(25.5% .016 230);
+    --raise: oklch(29.5% .018 230);
+    --field: oklch(19.5% .012 230);
+    --ink: oklch(94% .006 210);
+    --muted: oklch(75% .016 220);
+    --line: oklch(36% .02 230);
+    --blue: oklch(57% .17 258);
+    --blue-ink: oklch(78% .11 255);
+    --on-blue: oklch(99% .004 255);
+    --red: oklch(66% .19 25);
+    --green: oklch(74% .13 158);
+    --green-tint: oklch(29% .035 170);
+    --mark: oklch(44% .09 85);
+    --warn: oklch(84% .12 80);
+    --ease: cubic-bezier(.22, 1, .36, 1);
+  }
+  * { box-sizing: border-box; scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
+  [hidden] { display: none !important; }
+  ::selection { background: var(--blue); color: var(--on-blue); }
+  :focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
+  body { margin: 0; background: var(--hall); color: var(--ink); caret-color: var(--blue-ink); accent-color: var(--blue);
+    font: 400 .9375rem/1.55 Heebo, "Segoe UI", Arial, sans-serif; font-variant-numeric: tabular-nums;
+    display: grid; grid-template-columns: minmax(22rem, 27rem) minmax(0, 1fr); height: 100dvh; }
+  h1 { font-size: 1.1875rem; font-weight: 600; line-height: 1.35; margin: 0; text-wrap: balance; }
+  button, select, textarea, input[type=text] { font: inherit; color: inherit; background: var(--field);
+    border: 1px solid var(--line); border-radius: 6px; padding: .4rem .75rem; }
+  button { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; font-weight: 500;
+    transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease); }
+  button:hover:not(:disabled) { border-color: var(--muted); background: var(--raise); }
+  button:active:not(:disabled) { background: var(--line); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--blue); color: var(--on-blue); border-color: transparent; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: color-mix(in oklch, var(--blue) 84%, black); border-color: transparent; }
+  button.quiet { background: none; border-color: transparent; padding: .3rem .5rem; color: var(--muted); }
+  button.quiet:hover:not(:disabled) { color: var(--ink); background: var(--raise); }
+  svg { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .muted { color: var(--muted); }
+  label.inline { display: inline-flex; gap: .45rem; align-items: center; }
+  a { color: var(--blue-ink); text-underline-offset: .2em; }
+
+  aside { background: var(--panel); border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  form#form { padding: .85rem 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+  textarea { resize: vertical; min-height: 4.5rem; max-height: 30vh; }
+  ::placeholder { color: var(--muted); opacity: 1; }
+  #course { flex: 1; min-width: 0; }
+
+  .tabs { display: flex; gap: .1rem; padding: .35rem .75rem 0; border-block-end: 1px solid var(--line); }
+  .tabs button { background: none; border: 0; border-radius: 0; padding: .55rem .6rem; color: var(--muted); white-space: nowrap;
+    box-shadow: inset 0 -2px transparent; }
+  .tabs button:hover:not(:disabled) { background: none; color: var(--ink); }
+  .tabs button[aria-selected=true] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--blue-ink); }
+  .panel { flex: 1; min-height: 0; overflow: auto; }
+  .bar { display: flex; justify-content: space-between; gap: .5rem; align-items: center; padding: .6rem 1rem; }
+  #warning { color: var(--warn); padding: .4rem 1rem; }
+  #warning:empty { display: none; }
+  details { padding: 0 1rem .5rem; }
+  summary { cursor: pointer; font-weight: 600; }
+  #variants { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .35rem; }
+  #variants label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; align-items: start; }
+  #variants span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #variants small { color: var(--muted); }
+  #extra { flex: 1; min-width: 0; }
+
+  .clips { list-style: none; margin: 0; padding: .25rem .5rem .75rem; display: grid; gap: .15rem; }
+  .clip { border: 1px solid transparent; border-radius: 6px; padding: .55rem .65rem; display: grid; gap: .25rem; }
+  .clip:hover { background: var(--raise); }
+  .clip[aria-current=true] { background: var(--raise); border-color: var(--red); }
+  .clip.dragging { opacity: .5; }
+  .clip.over { border-color: var(--blue-ink); border-style: dashed; }
+  .open { all: unset; cursor: pointer; display: grid; gap: .2rem; text-align: start; }
+  .open:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 3px; border-radius: 4px; }
+  .open b { font-weight: 600; display: flex; gap: .35rem; align-items: center; }
+  .open b svg { color: var(--green); }
+  .open small { color: var(--muted); }
+  .actions { display: flex; gap: .15rem; align-items: center; color: var(--muted); }
+  .actions .added { color: var(--green); }
+  .actions .spacer { flex: 1; }
+  .snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .screen { color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: .3rem .5rem; font-size: .875rem; }
+  .screen b { display: block; font-weight: 600; }
+  .screen .snippet { -webkit-line-clamp: 1; }
+  mark { background: var(--mark); color: inherit; border-radius: 2px; }
+  /* time runs left to right, like the player's own seek bar */
+  .where { direction: ltr; height: 4px; background: var(--line); border-radius: 2px; position: relative; }
+  .where i { position: absolute; inset-block: 0; min-width: 4px; background: var(--blue-ink); border-radius: 2px; }
+  .skeleton { height: 5.5rem; border-radius: 6px; background: var(--raise); }
+  .empty { padding: 1rem; color: var(--muted); max-width: 42ch; }
+  #undo { margin: 0 .75rem .5rem; padding: .5rem .75rem; border-radius: 6px; background: var(--raise); }
+  .kindtag { font-size: .8125rem; color: var(--muted); }
+
+  main { display: flex; flex-direction: column; gap: .7rem; padding: 1rem 1.35rem; min-width: 0; min-height: 0; overflow: auto; }
+  #now { min-height: 1.6rem; }
+  /* the player (Video.js) fills the column; the video inside keeps its whole frame */
+  /* <media-i18n> and <video-player> are display: contents; the skin is the box */
+  video-skin { flex: 1; min-height: 14rem; width: 100%; border-radius: 6px; background: oklch(10% .005 230);
+    box-shadow: 0 10px 40px -12px oklch(8% .02 230 / .9); --media-object-fit: contain; --media-object-position: center;
+    --media-border-radius: 6px; --media-accent-color: oklch(78% .11 255); --media-accent-text-color: oklch(19.5% .012 230);
+    --media-font-family: Heebo, "Segoe UI", Arial, sans-serif; --media-focus-ring-color: oklch(78% .11 255);
+    --media-controls-before-start: visible; }
+  video-skin video { width: 100%; height: 100%; }
+  #playerbar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+  #chapNow { display: flex; gap: .45rem; align-items: baseline; min-width: 0; flex: 1 1 16rem; }
+  #chapNow b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #chapNow small { color: var(--muted); font-size: .8125rem; white-space: nowrap; }
+  #ccSizeBox { color: var(--muted); font-size: .8125rem; margin-inline-start: auto; }
+  #ccSizeBox select { padding: .2rem .4rem; }
+  #clipbar { display: grid; gap: .45rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 6px; }
+  #track { direction: ltr; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; cursor: pointer; }
+  #fill { display: block; height: 100%; width: 0; background: var(--blue-ink); }
+  .spread { justify-content: space-between; }
+  .speeds { display: inline-flex; flex-wrap: wrap; max-width: 100%; direction: ltr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .speeds label { position: relative; cursor: pointer; }
+  .speeds input { position: absolute; opacity: 0; pointer-events: none; }
+  .speeds span { display: block; padding: .35rem .55rem; background: var(--field); }
+  .speeds label:hover span { background: var(--raise); }
+  .speeds input:checked + span { background: var(--blue); color: var(--on-blue); font-weight: 600; }
+  .speeds input:focus-visible + span { outline: 2px solid var(--blue-ink); outline-offset: -2px; }
+  kbd { font: inherit; font-size: .8em; border: 1px solid var(--line); border-radius: 4px; padding: 0 .35em; }
+
+  /* homework */
+  .apphead { padding: .9rem 1rem .4rem; display: grid; gap: .5rem; }
+  .resume { margin: .75rem .75rem 0; padding: .75rem .85rem; border-radius: 6px; background: var(--raise);
+    border: 1px solid var(--line); display: grid; gap: .45rem; }
+  .resume p { margin: 0; }
+  .set { border-block-end: 1px solid var(--line); padding: 0; }
+  .set > summary { list-style: none; padding: .75rem 1rem; display: flex; gap: .5rem; align-items: baseline; }
+  .set > summary::-webkit-details-marker { display: none; }
+  .set > summary::before { content: ""; width: .45rem; height: .45rem; flex: none; border: solid var(--muted);
+    border-width: 0 2px 2px 0; transform: translateY(-.1rem) rotate(135deg); transition: transform .15s var(--ease); }
+  .set[open] > summary::before { transform: translateY(-.2rem) rotate(45deg); }
+  .set > summary b { white-space: nowrap; }
+  .set > summary span { min-width: 0; }
+  .question { padding: .2rem 1rem .85rem; display: grid; gap: .3rem; }
+  /* past exam questions under a week: folded, so the week's own homework stays first */
+  .exams { margin: 0 1rem .75rem; border-block-start: 1px solid var(--line); }
+  .exams > summary { padding: .55rem 0; color: var(--muted); font-weight: 500; font-size: .875rem; }
+  .exams > summary small { font-size: inherit; }
+  .exams .question { padding-inline: 0; }
+  .question .needs { color: var(--muted); font-size: .8125rem; }
+  .question > header { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
+  .question > header b { font-weight: 600; }
+  .question > header small { color: var(--muted); }
+  .question > header small.all { color: var(--green); }
+  .question > p { margin: 0; color: var(--muted); font-size: .875rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .parts { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+  /* rows never move; only the marks on them change */
+  .part { position: relative; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: .5rem; align-items: center;
+    padding: .4rem .5rem; border-radius: 6px; }
+  .part:hover { background: var(--raise); }
+  .part .label { font-weight: 700; color: var(--muted); text-align: center; }
+  .part .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .part.done .title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--green); text-decoration-thickness: 2px; }
+  .part .check { position: absolute; inset-inline-start: .25rem; top: 50%; width: 1.5rem; height: 1.5rem; translate: 0 -55%;
+    color: var(--green); stroke-width: 2.6; pointer-events: none; }
+  .part.done .label { color: transparent; }
+  .part button { padding: .3rem .65rem; white-space: nowrap; }
+  .part[aria-current=true] .title { color: var(--ink); font-weight: 600; }
+  /* the signature: a red marker loop around the part you are on, drawn once when you pick it */
+  .part .loop { position: absolute; inset: 0; width: 100%; height: 100%;
+    color: var(--red); stroke-width: 2.2; pointer-events: none; overflow: visible; }
+  .part .loop path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+  .part .loop.draw path { animation: draw .38s var(--ease) both; }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+
+  #task { display: grid; gap: .3rem; }
+  #taskWhere { color: var(--muted); font-size: .875rem; }
+  #task details { padding: 0; }
+  #task details summary { font-weight: 500; color: var(--muted); font-size: .875rem; }
+  #task details p { margin: .35rem 0 0; max-width: 72ch; color: var(--muted); white-space: pre-line; }
+  #ctx { margin: 0; color: var(--muted); font-size: .9375rem; display: flex; flex-wrap: wrap; column-gap: .5rem; }
+  #ctx:empty { display: none; }
+  #ctx b { color: var(--ink); font-weight: 500; }
+  #ctx span + span::before { content: "·"; margin-inline-end: .5rem; color: var(--line); }
+  #jump { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  #jump .spacer { flex: 1; }
+  .switch { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .switch button { border: 0; border-radius: 0; background: var(--field); color: var(--muted); padding: .4rem .8rem; }
+  .switch button + button { border-inline-start: 1px solid var(--line); }
+  .switch button[aria-pressed=true] { background: var(--raise); color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px var(--blue-ink); }
+  #bg { margin: 0; padding: .7rem .85rem; border: 1px solid color-mix(in oklch, var(--green) 45%, transparent);
+    background: var(--green-tint); border-radius: 6px; max-width: 72ch; }
+  #bg b { color: var(--green); font-weight: 600; margin-inline-end: .35rem; }
+  #help { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .6rem .75rem; border-radius: 6px;
+    border: 1px solid var(--line); }
+  #help.asking { background: var(--raise); border-color: var(--blue-ink); }
+  #help .question-text { font-weight: 600; font-size: 1.0625rem; margin-inline-end: .25rem; }
+  #help .spacer { flex: 1; }
+  #more > summary { padding: .25rem 0; color: var(--muted); font-weight: 500; }
+  #more[open] > summary { margin-block-end: .5rem; }
+  #more .stack { display: grid; gap: .65rem; }
+  .outline { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; max-height: 16rem; overflow: auto; }
+  .outline button { all: unset; cursor: pointer; display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: .5rem;
+    padding: .3rem .4rem; border-radius: 6px; width: 100%; box-sizing: border-box; }
+  .outline button:hover { background: var(--raise); }
+  .outline button:focus-visible { outline: 2px solid var(--blue-ink); }
+  .outline time { color: var(--muted); direction: ltr; text-align: end; }
+  .outline [aria-current=true] { font-weight: 600; color: var(--ink); box-shadow: inset 0 -2px var(--red); }
+  .chapter { color: var(--muted); font-size: .875rem; }
+
+  /* recordings: every lecture by week, like a table of contents */
+  #browseCourse { flex: 1; min-width: 0; }
+  .switch small { color: var(--muted); font-weight: 400; font-size: .8125rem; }
+  .rec { padding: 0 1rem; }
+  .rec > summary { list-style: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .5rem;
+    align-items: baseline; padding: .4rem .5rem; border-radius: 6px; font-weight: 400; }
+  .rec > summary::-webkit-details-marker { display: none; }
+  .rec > summary:hover { background: var(--raise); }
+  .rec > summary::before { content: ""; grid-column: 1; grid-row: 1; width: .35rem; height: .35rem; border: solid var(--muted);
+    border-width: 0 2px 2px 0; transform: translateY(-.1rem) rotate(135deg); transition: transform .15s var(--ease); }
+  .rec[open] > summary::before { transform: translateY(-.15rem) rotate(45deg); }
+  .rec .name { grid-column: 2; justify-self: start; max-width: 100%; color: var(--ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec > summary small { grid-column: 2; color: var(--muted); font-size: .8125rem; }
+  .rec[aria-current=true] .name { font-weight: 600; box-shadow: inset 0 -2px var(--red); }
+  .clips.chapters { padding: 0 0 .5rem; gap: .1rem; }
+  .chapters .clip { padding: 0; }
+  .chapters .open { grid-template-columns: 4.2rem minmax(0, 1fr); gap: .5rem; padding: .35rem .5rem;
+    width: 100%; box-sizing: border-box; border-radius: 6px; }
+  .chapters time { color: var(--muted); direction: ltr; text-align: end; }
+  .chapters .open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (max-width: 52rem) {
+    body { grid-template-columns: minmax(0, 1fr); height: auto; }
+    aside { border: 0; }
+    main { order: -1; overflow: visible; padding: .8rem; }
+    video-skin { flex: none; min-height: 0; aspect-ratio: 16 / 9; }
+    .panel { overflow: visible; }
+    .keys { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+<style id="cueStyle"></style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" hidden>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-marker-check" viewBox="0 0 24 24"><path d="M3.5 13.2c1.6 1.1 3.3 2.9 4.6 5.1C10.6 12.4 14.6 7.3 21 4.2"/></symbol>
+</svg>
+<aside>
+  <div class="apphead"><h1>Lecture Search</h1></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabHomework" aria-controls="homeworkPanel" aria-selected="true">Homework</button>
+    <button role="tab" id="tabResults" aria-controls="resultsPanel" aria-selected="false">Search</button>
+    <button role="tab" id="tabBrowse" aria-controls="browsePanel" aria-selected="false">Recordings</button>
+    <button role="tab" id="tabList" aria-controls="listPanel" aria-selected="false">List (<span id="listCount">0</span>)</button>
+  </div>
+  <div class="panel" id="homeworkPanel" role="tabpanel" aria-labelledby="tabHomework">
+    <div class="resume" id="resume" hidden>
+      <p><b>Pick up where you left off?</b></p>
+      <p class="muted" id="resumeText" dir="auto"></p>
+      <div class="row"><button type="button" class="primary" id="resumeGo">Continue watching</button><button type="button" class="quiet" id="resumeHide">Not now</button></div>
+    </div>
+    <div class="bar"><select id="hwCourse" aria-label="Course"></select></div>
+    <div id="homework"><p class="empty">Loading homework…</p></div>
+  </div>
+  <div class="panel" id="resultsPanel" role="tabpanel" aria-labelledby="tabResults" hidden>
+  <form id="form">
+    <textarea id="q" dir="auto" aria-label="Question or topic" placeholder="Paste a homework question or a topic, in Hebrew or English" required></textarea>
+    <div class="row">
+      <select id="course" aria-label="Course"><option value="">All courses</option></select>
+      <button class="primary" id="go"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search</button>
+    </div>
+    <label class="inline"><input type="checkbox" id="translate" checked> <span>Translate between Hebrew and English (text is sent to <bdi>Google Translate</bdi>)</span></label>
+  </form>
+    <div id="warning" role="alert"></div>
+    <div class="bar" id="status" hidden><span role="status" id="count"></span><button type="button" id="playAll">Play all</button></div>
+    <details id="variantsBox" hidden>
+      <summary id="variantsTitle"></summary>
+      <ul id="variants"></ul>
+      <div class="row">
+        <input type="text" id="extra" dir="auto" aria-label="Another wording" placeholder="Add your own wording">
+        <button type="button" id="again">Search again</button>
+      </div>
+    </details>
+    <ol class="clips" id="results"><li class="empty">Paste a question and press Search. You get the moments in the lectures where that topic is taught. Save clips you want to your list.</li></ol>
+  </div>
+  <div class="panel" id="browsePanel" role="tabpanel" aria-labelledby="tabBrowse" hidden>
+    <div class="bar">
+      <select id="browseCourse" aria-label="Course"></select>
+      <div class="switch" role="group" aria-label="Recording type">
+        <button type="button" id="browseLecture" aria-pressed="true">Lectures <small></small></button>
+        <button type="button" id="browsePractice" aria-pressed="false">Tutorials <small></small></button>
+      </div>
+    </div>
+    <div id="browse"><p class="empty">Loading recordings…</p></div>
+  </div>
+  <div class="panel" id="listPanel" role="tabpanel" aria-labelledby="tabList" hidden>
+    <div class="bar">
+      <span id="total" class="muted"></span>
+      <span class="row"><button type="button" id="playList" class="primary">Play list</button><button type="button" id="clearList">Clear</button></span>
+    </div>
+    <div id="undo" class="row spread" hidden><span id="undoText"></span><button type="button" id="undoButton">Undo</button></div>
+    <ol class="clips" id="list"></ol>
+  </div>
+</aside>
+<main>
+  <section id="task" hidden>
+    <h1 id="taskTitle" dir="auto"></h1>
+    <span id="taskWhere"></span>
+    <details><summary>Part text</summary><p id="taskText" dir="auto"></p></details>
+  </section>
+  <h1 id="now" dir="auto">Pick a part you're stuck on, or a clip to play</h1>
+  <p id="ctx" dir="auto"></p>
+  <!-- Video.js 10 with its default skin: chapters on the seek bar, subtitles, speed and fullscreen are its own -->
+  <media-i18n lang="en">
+    <video-player id="player" default-playback-rates="0.75 1 1.25 1.5 1.75 2 2.5 3">
+      <video-skin>
+        <video id="video" preload="metadata" playsinline></video>
+      </video-skin>
+    </video-player>
+  </media-i18n>
+  <div id="playerbar" hidden>
+    <span id="chapNow" role="status" hidden><small id="chapCount"></small> <b id="chapTitle" dir="auto"></b></span>
+    <label class="inline" id="ccSizeBox">Subtitle size
+      <select id="ccSize"><option value="s">Small</option><option value="m">Normal</option><option value="l">Large</option><option value="xl">Huge</option></select></label>
+  </div>
+  <div id="jump" hidden>
+    <button type="button" class="quiet" id="toMoment" title="Jump to the exact moment found">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 6-6 6 6 6M19 6l-6 6 6 6"/></svg>Jump to moment</button>
+    <button type="button" class="quiet" id="toChapter" title="The explanation from the start of the chapter in the lecture">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg>From chapter start</button>
+    <span class="spacer"></span>
+    <div class="switch" role="group" aria-label="Explanation type">
+      <button type="button" id="kindLecture" aria-pressed="false">The idea · lecture</button>
+      <button type="button" id="kindPractice" aria-pressed="false">How it's solved · tutorial</button>
+    </div>
+  </div>
+  <p id="bg" dir="auto" hidden><b>Background</b><span id="bgText"></span></p>
+  <div id="help" hidden role="group" aria-label="Did the explanation help">
+    <span class="question-text" id="helpAsk" hidden>Did it help?</span>
+    <button type="button" class="primary" id="helpYes" hidden>Yes, back to the question</button>
+    <button type="button" id="helpUnclear" hidden>Still unclear</button>
+    <button type="button" id="helpOther">Not this one, another explanation</button>
+    <span class="spacer"></span>
+    <button type="button" class="quiet" id="helpBack">Back to the question</button>
+  </div>
+  <details id="more"><summary>More options</summary><div class="stack">
+  <div id="clipbar" hidden>
+    <div id="track" title="Position inside the clip. Click to jump"><i id="fill"></i></div>
+    <div class="row spread">
+      <span><bdi id="range" dir="ltr"></bdi> <span id="left" class="muted" role="status"></span></span>
+      <span class="row">
+        <button type="button" id="setStart" title="Clip starts at the current moment">Start here</button>
+        <button type="button" id="setEnd" title="Clip ends at the current moment">End here</button>
+        <button type="button" id="extend">30 more seconds</button>
+        <button type="button" id="save"></button>
+      </span>
+    </div>
+  </div>
+  <div class="row spread">
+    <div class="row">
+      <button id="prev" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>Previous</button>
+      <button id="next" disabled>Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button id="replay" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg>From clip start</button>
+      <label class="inline"><input type="checkbox" id="auto"> Auto-advance to next clip</label>
+    </div>
+  </div>
+  <div id="outlineBox" hidden><b>Lecture outline</b><ol class="outline" id="outline"></ol></div>
+  <div class="muted keys"><kbd>N</kbd> Next · <kbd>P</kbd> Previous · <kbd>J</kbd> Back 10s · <kbd>L</kbd> Forward <kbd>&lt;</kbd> <kbd>&gt;</kbd> Speed · <kbd>[</kbd> <kbd>]</kbd> Previous/next chapter · <kbd>C</kbd> Subtitles · <kbd>F</kbd> Fullscreen · <kbd>S</kbd> Save to list</div>
+  </div></details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
+const icon = name => {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+  svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name); svg.append(use);
+  return svg;
+};
+const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+const video = $('video');
+const KIND = { original: 'Original', translation: 'Translation', keywords: 'Keywords', paraphrase: 'Paraphrase', part: 'Part',
+  asked: 'Asked part', rewrite: 'Topic in course words', chosen: '' };
+const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+
+const load = () => { try { return JSON.parse(store('clips')) || []; } catch { return []; } };
+let results = [], saved = load(), words = null, request = 0;
+let queue = [], pos = -1, loaded = null;
+let armed = false;       // true only while the viewer is watching inside the current clip
+let speed = +store('speed') || 1;
+
+const clock = s => [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
+const span = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const current = () => queue[pos];
+const idOf = r => r.id || (r.id = r.key + ':' + Math.round(r.start));
+const inList = r => saved.some(c => c.id === idOf(r));
+const persist = () => store('clips', JSON.stringify(saved));
+
+fetch('/api/courses').then(r => r.json()).then(list => list.forEach(c => $('course').add(new Option(c, c))));
+$('translate').checked = store('translate') !== 'off';
+
+/* ---------- search ---------- */
+async function ask(body) {
+  const res = await fetch('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+const log = event => fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(event) }).catch(() => {});
+
+async function search(variants) {
+  const mine = ++request;
+  showTab('results');
+  $('go').disabled = $('again').disabled = true;
+  $('warning').textContent = '';
+  $('status').hidden = false; $('playAll').hidden = true; $('count').textContent = 'Searching…';
+  $('results').replaceChildren(...[1, 2, 3, 4].map(() => el('li', { className: 'skeleton', ariaHidden: 'true' })));
+  results = [];
+  try {
+    const data = await ask({ q: $('q').value, course: $('course').value, translate: $('translate').checked, variants });
+    if (mine !== request) return;
+    // a clip already saved keeps the boundaries the viewer gave it
+    results = data.results.map(r => saved.find(c => c.id === idOf(r)) || r);
+    words = highlightWords(data.variants);
+    $('warning').textContent = data.warning || '';
+    showVariants(data.variants);
+    $('count').textContent = results.length ? results.length + ' clips, best first' : 'No clips found';
+    $('playAll').hidden = !results.length;
+    renderResults();
+  } catch {
+    if (mine !== request) return;
+    $('status').hidden = true;
+    $('results').replaceChildren();
+    $('warning').textContent = 'Search failed. Make sure the search.bat window is still open, then try again.';
+  } finally {
+    if (mine === request) $('go').disabled = $('again').disabled = false;
+  }
+}
+
+function showVariants(list) {
+  $('variantsBox').hidden = !list.length;
+  $('variantsTitle').textContent = 'Variants checked (' + list.length + ')';
+  $('variants').replaceChildren(...list.map(v => el('li', {}, el('label', {},
+    el('input', { type: 'checkbox', checked: true, value: v.text }),
+    el('span', { textContent: v.text, title: v.text, dir: 'auto' }),
+    el('small', { textContent: KIND[v.kind] || '' })))));
+}
+
+function highlightWords(variants) {
+  const keys = variants.filter(v => v.kind === 'keywords' || v.kind === 'chosen' || variants.length === 1);
+  const found = (keys.length ? keys : variants).flatMap(v => v.text.match(/[\p{L}\p{N}]{3,}/gu) || []);
+  return found.length ? new RegExp('(' + [...new Set(found)].join('|') + ')', 'giu') : null;
+}
+
+function snippet(text, mark) {
+  const first = mark ? text.search(new RegExp(mark.source, 'iu')) : -1;
+  const from = first > 90 ? text.lastIndexOf(' ', first - 60) + 1 : 0;
+  const shown = (from ? '… ' : '') + text.slice(from);
+  const out = el('span', { className: 'snippet', dir: 'auto' });
+  (mark ? shown.split(mark) : [shown]).forEach((piece, i) => out.append(i % 2 ? el('mark', { textContent: piece }) : piece));
+  return out;
+}
+
+/* ---------- clip cards ---------- */
+function openButton(r, onClick, withText) {
+  const bar = el('i');
+  bar.style.left = (100 * r.start / r.length) + '%';
+  bar.style.width = (100 * (r.end - r.start) / r.length) + '%';
+  const open = el('button', { type: 'button', className: 'open' },
+    el('b', { dir: 'auto' }, r.watched && icon('marker-check'), r.title),
+    el('small', { textContent: '⁦' + clock(r.start) + '–' + clock(r.end) + '⁩ · ' + span(r.end - r.start) + ' min · ' + r.course }),
+    el('span', { className: 'where', title: 'Position of the clip inside the lecture' }, bar),
+    r.chapter && el('span', { className: 'chapter', textContent: 'Chapter: ' + r.chapter.title, dir: 'auto' }),
+    withText && r.text && snippet(r.text, words),
+    withText && r.screen && el('span', { className: 'screen' },
+      el('b', { textContent: 'On screen: ' + r.screen.source, dir: 'auto' }), snippet(r.screen.text, words)));
+  open.addEventListener('click', onClick);
+  return open;
+}
+
+function action(name, label, onClick, text) {
+  const b = el('button', { type: 'button', className: 'quiet', title: label, ariaLabel: label }, icon(name), text);
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function renderResults() {
+  if (!results.length) {
+    $('results').replaceChildren(el('li', { className: 'empty' }, 'Try shorter wording, or pick "All courses".'));
+    return;
+  }
+  $('results').replaceChildren(...results.map((r, i) => {
+    const added = inList(r);
+    const toggle = action(added ? 'check' : 'add', added ? 'Remove from list' : 'Add to list',
+      () => added ? remove(r.id) : add(r), added ? 'In list' : 'Add to list');
+    if (added) toggle.classList.add('added');
+    const li = el('li', { className: 'clip' }, openButton(r, () => start(results, i), true), el('div', { className: 'actions' }, toggle));
+    li.dataset.id = idOf(r);
+    return li;
+  }));
+  markCurrent();
+}
+
+function renderList() {
+  $('listCount').textContent = saved.length;
+  const seconds = saved.reduce((sum, c) => sum + c.end - c.start, 0);
+  $('total').textContent = saved.length ? 'Total ' + span(seconds) + ' min · ' + span(seconds / speed) + ' at ' + speed + '× speed' : '';
+  $('playList').disabled = $('clearList').disabled = !saved.length;
+  $('list').replaceChildren(...(saved.length ? saved.map((c, i) => {
+    const up = action('up', 'Move up', () => move(i, i - 1));
+    const down = action('down', 'Move down', () => move(i, i + 1));
+    up.disabled = i === 0; down.disabled = i === saved.length - 1;
+    const li = el('li', { className: 'clip', draggable: true }, openButton(c, () => start(saved, i), false),
+      el('div', { className: 'actions' }, up, down, el('span', { className: 'spacer' }), action('x', 'Remove from list', () => remove(c.id))));
+    li.dataset.id = c.id;
+    li.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', i); e.dataTransfer.effectAllowed = 'move'; li.classList.add('dragging'); });
+    li.addEventListener('dragend', () => li.classList.remove('dragging'));
+    li.addEventListener('dragover', e => { e.preventDefault(); li.classList.add('over'); });
+    li.addEventListener('dragleave', () => li.classList.remove('over'));
+    li.addEventListener('drop', e => { e.preventDefault(); move(+e.dataTransfer.getData('text/plain'), i); });
+    return li;
+  }) : [el('li', { className: 'empty' }, 'List is empty. In search results press "Add to list", or S while watching. The list is saved in your browser even after closing.')]));
+  markCurrent();
+}
+
+function markCurrent() {
+  const id = current() && current().id;
+  document.querySelectorAll('.clip').forEach(li => li.setAttribute('aria-current', li.dataset.id === id));
+  const key = current() && current().key;  // the recording now in the player, in the recordings tab
+  document.querySelectorAll('details.rec').forEach(d => d.setAttribute('aria-current', d.dataset.key === key));
+}
+
+function changed() { persist(); renderList(); if (results.length) renderResults(); showClip(); syncQueue(); }
+function add(r) { if (!inList(r)) { saved.push(r); changed(); } }
+function remove(id) {
+  const i = saved.findIndex(c => c.id === id);
+  if (i < 0) return;
+  const before = saved.slice();
+  saved.splice(i, 1); changed(); offerUndo('Clip removed from list', before);
+}
+function move(from, to) {
+  if (to < 0 || to >= saved.length || from === to) return renderList();
+  saved.splice(to, 0, ...saved.splice(from, 1));
+  changed();
+}
+let undoState = null, undoTimer = 0;
+function offerUndo(text, before) {
+  undoState = before; $('undoText').textContent = text; $('undo').hidden = false;
+  clearTimeout(undoTimer); undoTimer = setTimeout(() => $('undo').hidden = true, 8000);
+}
+
+/* when the list is what's playing, edits to it apply to what comes next */
+let fromList = false;
+function syncQueue() {
+  if (fromList) {
+    const playing = current();
+    const at = playing ? saved.findIndex(c => c.id === playing.id) : -1;
+    if (at >= 0) { queue = saved.slice(); pos = at; }
+  }
+  buttons();
+}
+
+/* ---------- player ---------- */
+/* a recording from the recordings tab: its queue is the chapters in order, and the clip follows the playhead */
+let fromBrowse = false;
+function start(source, i, browse) {
+  if (task && source === results) return showExplanation(i);  // picked another explanation by hand
+  if (task) { log({ event: 'outcome', part: task.id, outcome: 'left', rank: task.shownAt }); task = null; $('task').hidden = $('help').hidden = $('bg').hidden = true; markPart(); }
+  $('more').open = true;  // free search and the list need next/previous and the clip controls
+  fromList = source === saved;
+  fromBrowse = !!browse;
+  queue = source.slice();
+  play(i);
+}
+
+function play(p) {
+  pos = p; armed = false;
+  const r = current();
+  idOf(r);
+  const go = () => {
+    video.currentTime = r.start;
+    video.playbackRate = speed;
+    armed = true;
+    video.play().catch(() => {});  // the browser may require a click on the play button
+  };
+  if (loaded === r.key && video.readyState >= 1) {
+    go();
+  } else {
+    loaded = r.key; setChapters([]);
+    const track = el('track', { kind: 'subtitles', srclang: 'he', label: 'Transcript', src: '/subs/' + r.key, default: true });
+    track.addEventListener('load', () => placeCues(track.track));
+    video.replaceChildren(track);
+    video.src = '/video/' + r.key;
+    video.addEventListener('loadedmetadata', () => { if (current() === r) go(); }, { once: true });
+  }
+  markCurrent(); showContext(r); outline(r.key);
+  const li = document.querySelector('.panel:not([hidden]) .clip[aria-current=true]');
+  if (li) li.scrollIntoView({ block: 'nearest' });
+  buttons(); showClip();
+}
+
+function buttons() {
+  $('prev').disabled = pos <= 0;
+  $('next').disabled = pos < 0 || pos >= queue.length - 1;
+  $('replay').disabled = pos < 0;
+}
+
+function showClip() {
+  const r = current();
+  $('clipbar').hidden = !r;
+  $('playerbar').hidden = !r;
+  if (!r) return;
+  $('now').hidden = !!task;  // in a task the context line already says what is playing
+  $('now').textContent = `${r.title} · clip ${pos + 1} of ${queue.length}`;
+  $('range').textContent = clock(r.start) + ' – ' + clock(r.end);
+  $('save').textContent = inList(r) ? 'In list (remove)' : 'Save to list';
+  progress();
+}
+
+function progress() {
+  const r = current();
+  if (!r) return;
+  const t = loaded === r.key ? video.currentTime : r.start;
+  $('fill').style.width = Math.min(100, Math.max(0, 100 * (t - r.start) / (r.end - r.start))) + '%';
+  const outside = t < r.start - 1 || t > r.end + .5;
+  const text = t >= r.end ? 'Clip finished. The lecture keeps playing; press "Next" for the next clip'
+    : outside ? 'Before clip start' : 'Left: ' + span((r.end - t) / speed);
+  if ($('left').textContent !== text) $('left').textContent = text;
+}
+
+/* Moving to another clip is manual: the lecture simply carries on past the end of a clip. Only if the
+   viewer ticks auto-advance does the next one start, and never because of a seek: seeking outside the
+   clip switches it off until playback is back inside. */
+video.addEventListener('seeking', () => {
+  const r = current();
+  if (r) armed = video.currentTime >= r.start - 1 && video.currentTime < r.end - .25;
+});
+
+video.addEventListener('timeupdate', () => {
+  progress();
+  const r = current();
+  if (!r || video.seeking || video.paused) return;
+  if (!armed) {  // played back into the clip on its own
+    armed = video.currentTime >= r.start - 1 && video.currentTime < r.end - 1;
+    if (!armed) follow();
+    return;
+  }
+  if (video.currentTime < r.end) return;
+  armed = false;  // act once
+  r.watched = true;
+  if (inList(r)) persist();
+  renderList(); if (results.length) renderResults();
+  if (task) askHelped();
+  if (task || !$('auto').checked) return follow();  // keep playing past the end
+  if (pos < queue.length - 1) play(pos + 1); else video.pause();
+});
+/* in a recording's queue, the current clip is the chapter the playhead is in */
+function follow() {
+  const r = current(), t = video.currentTime;
+  if (!fromBrowse || task || !r || loaded !== r.key || video.seeking || (t >= r.start && t < r.end)) return;
+  const at = queue.findIndex(c => c.key === r.key && c.start <= t && t < c.end);
+  if (at < 0 || at === pos) return;
+  pos = at; armed = true;
+  markCurrent(); showContext(current()); showClip(); buttons();
+}
+
+video.addEventListener('error', () => { if (video.src) $('now').textContent = 'Could not play this video. Check the file is still in the folder.'; });
+
+function edit(change) {
+  const r = current();
+  if (!r || loaded !== r.key) return;
+  change(r, video.currentTime);
+  armed = video.currentTime >= r.start - 1 && video.currentTime < r.end - .25;
+  persist(); showClip(); renderList(); if (results.length) renderResults();
+}
+$('setStart').addEventListener('click', () => edit((r, t) => { r.start = t; if (r.end < t + 5) r.end = t + 60; }));
+$('setEnd').addEventListener('click', () => edit((r, t) => { if (t > r.start + 2) r.end = t; }));
+$('extend').addEventListener('click', () => edit(r => r.end = Math.min(r.end + 30, video.duration || r.length)));
+$('save').addEventListener('click', () => { const r = current(); if (r) inList(r) ? remove(r.id) : add(r); });
+$('track').addEventListener('click', e => {
+  const r = current(), box = $('track').getBoundingClientRect();
+  if (r && loaded === r.key) video.currentTime = r.start + (e.clientX - box.left) / box.width * (r.end - r.start - .5);
+});
+
+/* ---------- speed ---------- */
+function setSpeed(value) {
+  speed = value;
+  video.defaultPlaybackRate = video.playbackRate = value;
+  store('speed', value);
+  renderList(); progress();
+}
+// the speed is picked in the player's own menu; remember it for the next clip
+video.addEventListener('ratechange', () => { if (video.readyState && video.playbackRate !== speed) setSpeed(video.playbackRate); });
+const stepSpeed = by => {
+  const i = SPEEDS.reduce((best, v, n) => Math.abs(v - speed) < Math.abs(SPEEDS[best] - speed) ? n : best, 0);
+  setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, i + by))]);
+};
+
+/* ---------- chapters ---------- */
+const chapterCache = {};
+async function chaptersOf(key) {
+  if (!chapterCache[key]) chapterCache[key] = fetch('/api/chapters/' + key).then(r => r.json()).catch(() => ({ chapters: [] }));
+  return chapterCache[key];
+}
+/* one line: where this moment sits in the course */
+function showContext(r) {
+  const bits = [r.week != null && (r.week ? 'Week ' + r.week : 'Micro 1 review'), r.title,
+    r.chapter && el('b', { textContent: 'Chapter: ' + r.chapter.title })];
+  $('ctx').replaceChildren(...bits.filter(Boolean).map(b => el('span', {}, b)));
+  $('jump').hidden = false;
+  $('toMoment').hidden = r.moment == null || r.moment - r.start < 5;
+  $('toChapter').hidden = !r.chapter || r.chapter.start >= r.start - 5;
+  if (task) {
+    const kinds = new Set(results.map(x => x.kind));
+    $('kindLecture').setAttribute('aria-pressed', r.kind === 'lecture');
+    $('kindPractice').setAttribute('aria-pressed', r.kind === 'practice');
+    $('kindLecture').disabled = !kinds.has('lecture');
+    $('kindPractice').disabled = !kinds.has('practice');
+    $('kindPractice').title = kinds.has('practice') ? '' : 'No tutorial found on this part';
+    // what the lecturer explains in this chapter, from the transcript; it says nothing about the question itself
+    const text = (r.chapter && r.chapter.summary) || '';
+    $('bgText').textContent = text; $('bg').hidden = !text;
+  }
+  $('jump').querySelector('.switch').hidden = !task;
+}
+$('toMoment').addEventListener('click', () => { const r = current(); if (r && loaded === r.key) { video.currentTime = r.moment; video.play().catch(() => {}); } });
+$('toChapter').addEventListener('click', () => { const r = current(); if (r && r.chapter && loaded === r.key) { video.currentTime = r.chapter.start; video.play().catch(() => {}); } });
+/* the idea (a lecture) or how it is solved (a tutorial): the best unseen explanation of that kind */
+function showKind(kind) {
+  if (!task) return;
+  const of = results.map((r, i) => i).filter(i => results[i].kind === kind);
+  const pick = of.find(i => !task.seen.has(i)) ?? of[0];
+  if (pick === undefined) return;
+  log({ event: 'kind', kind, part: task.id, rank: pick });
+  showExplanation(pick);
+}
+$('kindLecture').addEventListener('click', () => showKind('lecture'));
+$('kindPractice').addEventListener('click', () => showKind('practice'));
+async function outline(key) {
+  const { chapters } = await chaptersOf(key);
+  if (loaded !== key) return;
+  setChapters(chapters);
+  $('outlineBox').hidden = !chapters.length;
+  $('outline').replaceChildren(...chapters.map(c => {
+    const b = el('button', { type: 'button', title: c.summary || '' }, el('time', { textContent: clock(c.start) }), el('span', { textContent: c.title, dir: 'auto' }));
+    b.addEventListener('click', () => { video.currentTime = c.start; video.play().catch(() => {}); });
+    return el('li', {}, b);
+  }));
+  markChapter();
+}
+function markChapter() {
+  const items = [...$('outline').querySelectorAll('button')];
+  const times = items.map(b => b.firstChild.textContent);
+  let at = -1;
+  chapterCache[loaded]?.then(({ chapters }) => {
+    chapters.forEach((c, i) => { if (c.start <= video.currentTime) at = i; });
+    items.forEach((b, i) => b.setAttribute('aria-current', i === at));
+  });
+}
+
+/* ---------- the player: Video.js 10, with the lecture's chapters on its seek bar ---------- */
+let chapList = [], chapHandle = null;
+const vjs = import('/assets/videojs/player.js')
+  .then(async m => { await customElements.whenDefined('video-player'); return m; })
+  .catch(() => null);  // without it the bare <video> still plays
+const vjsStore = () => $('player').store;
+/* the chapters become segments on the seek bar (hover shows the title); a lecture without chapters has none */
+async function setChapters(list) {
+  chapList = list; showChapter();
+  const m = await vjs, store = m && vjsStore();
+  if (!store || chapList !== list) return;
+  chapHandle?.remove(); chapHandle = null;
+  if (list.length) chapHandle = store.addTextTrack({ kind: 'chapters', label: 'Chapters', language: 'he',
+    cues: list.map(c => ({ startTime: c.start, text: c.title })) });
+}
+/* the chapter playing now, as one line under the video */
+function showChapter() {
+  const t = video.currentTime, at = chapList.findLastIndex(c => c.start <= t + .25);
+  $('chapNow').hidden = !chapList.length || at < 0;
+  if ($('chapNow').hidden) return;
+  if ($('chapTitle').textContent !== chapList[at].title) {
+    $('chapTitle').textContent = chapList[at].title;
+    $('chapCount').textContent = `Chapter ${at + 1} of ${chapList.length}:`;
+    markChapter();
+  }
+}
+video.addEventListener('timeupdate', showChapter);
+video.addEventListener('seeked', showChapter);
+/* back: to the start of this chapter, or to the one before if already near its start */
+function goChapter(by) {
+  if (!chapList.length || !current() || loaded !== current().key) return;
+  const t = video.currentTime;
+  let i = chapList.findLastIndex(c => c.start <= t + .25);
+  if (by < 0 && i >= 0 && t - chapList[i].start > 3) by = 0;
+  i = Math.min(chapList.length - 1, Math.max(0, i + by));
+  video.currentTime = chapList[i].start;
+}
+
+/* subtitles: the player turns them on and off; their size is ours (Video.js has no caption settings) */
+const CC_SIZE = { s: .7, m: .9, l: 1.15, xl: 1.45 };
+let ccSize = store('ccSize') || (() => { try { return JSON.parse(store('cc')).size; } catch { return null; } })();
+if (!CC_SIZE[ccSize]) ccSize = 'm';
+function placeCues(track) {
+  if (!track || !track.cues) return;
+  const cues = [...track.cues].sort((a, b) => a.startTime - b.startTime);
+  // one line at a time: on a cue boundary two cues are both active and would stack
+  cues.forEach((cue, i) => {
+    const next = cues[i + 1];
+    if (next && cue.endTime > next.startTime - .01) cue.endTime = Math.max(cue.startTime, next.startTime - .01);
+  });
+}
+function applyCc() {
+  $('cueStyle').textContent = `video::cue { font-family: Heebo, "Segoe UI", Arial, sans-serif;
+    font-size: ${CC_SIZE[ccSize]}em; background: rgb(0 0 0 / .6); color: white; }`;
+  $('ccSize').value = ccSize;
+  store('ccSize', ccSize);
+}
+$('ccSize').addEventListener('change', () => { ccSize = $('ccSize').value; applyCc(); });
+applyCc();
+const toggleCc = () => vjsStore()?.toggleSubtitles?.();
+const toggleFull = () => { const s = vjsStore(); if (s) s.isFullscreen ? s.exitFullscreen() : s.requestFullscreen(); };
+/* while the controls show, lift the cues above the control bar; while the seek bar shows its chapter+time tooltip,
+   above that (both live in the skin's shadow DOM). With the controls hidden the cues stay where Chrome puts them. */
+/* Chrome has no VTTCue.lineAlign: a percentage line places the cue's TOP edge, and an unsnapped cue never wraps.
+   So we break the lines ourselves and put the top where the cue's n lines end CUE_GAP px above the bar or tooltip.
+   A cue once unsnapped stays unwrapped even after it is snapped back (Chrome keeps its old layout), so the real cues
+   are never touched: while lifted, the track holds unsnapped copies, and the originals go back afterwards. */
+const CUE_GAP = 8;
+const cueCanvas = document.createElement('canvas').getContext('2d'), cueCopies = new WeakMap();  // original → { fit, copy, n }
+function wrapCue(text, font, width) {  // the text with '\n' where Chrome would have wrapped it
+  cueCanvas.font = font;
+  const plain = s => s.replace(/<[^>]+>/g, '');  // VTT tags (<i>, <v Name>) take no width
+  return text.split('\n').map(para => {
+    const lines = [];
+    let line = '';
+    for (const w of para.split(/\s+/).filter(Boolean)) {
+      const next = line ? line + ' ' + w : w;
+      if (line && cueCanvas.measureText(plain(next)).width > width) { lines.push(line); line = w; } else line = next;
+    }
+    lines.push(line);
+    return lines.join('\n');
+  }).join('\n');
+}
+vjs.then(() => {
+  const root = document.querySelector('video-skin')?.shadowRoot, box = root?.querySelector('media-container');
+  if (!box) return;
+  let saved = null, level = null;  // saved: { track, cues, copies } while lifted; level: 'controls' | 'seek'
+  const layoutTop = el => { let y = 0; for (let e = el; e && e !== box; e = e.offsetParent) y += e.offsetTop; return y; };
+  // the control bar slides and scales in, so read its layout box, which the animation doesn't move
+  const barTop = () => {
+    const bar = root.querySelector('media-controls-content');
+    const tops = (bar ? [bar, ...bar.querySelectorAll('media-controls-group')] : [])
+      .filter(e => e.offsetHeight && e.offsetParent).map(layoutTop).filter(y => y > box.offsetHeight / 2);
+    return box.getBoundingClientRect().top + (tops.length ? Math.min(...tops) : box.offsetHeight - 60);
+  };
+  // the tooltip scales in from its bottom edge, so that edge is stable
+  const tipTop = slider => {
+    const tip = root.querySelector('div.media-slider-preview-content');
+    return tip?.offsetHeight ? tip.getBoundingClientRect().bottom - tip.offsetHeight : slider.getBoundingClientRect().top - 60;
+  };
+  const restore = () => {
+    if (!saved) return;
+    const { track, cues, copies } = saved;
+    saved = null;  // first, so a throw below can't leave every later lift stuck
+    copies.forEach(c => { try { track.removeCue(c); } catch {} });
+    cues.forEach(c => track.addCue(c));
+  };
+  const lift = limit => {  // every cue's bottom CUE_GAP px above the screen y `limit`
+    restore();
+    // play() swaps the <track>: look it up now
+    const t = [...video.textTracks].find(t => t.mode === 'showing'), cues = t?.cues ? [...t.cues] : [];
+    const v = video.getBoundingClientRect();
+    const lineH = .0715 * v.height * CC_SIZE[ccSize];  // one rendered cue line (measured)
+    const font = (.05 * v.height * CC_SIZE[ccSize]) + 'px Heebo, "Segoe UI", Arial, sans-serif', width = .9 * v.width;
+    // measured before Heebo loaded, breaks are in a fallback font: don't let them outlive the load
+    const fit = font + '|' + Math.round(width) + '|' + document.fonts.check(font, 'Aa');
+    if (!t) return;
+    // wrapping a whole lecture's cues takes ~120ms, so each copy is kept until the font or width changes
+    const copies = cues.map(c => {
+      let m = cueCopies.get(c);
+      if (!m || m.fit !== fit || m.copy.startTime !== c.startTime || m.copy.endTime !== c.endTime) {
+        const text = wrapCue(c.text, font, width), copy = new VTTCue(c.startTime, c.endTime, text);
+        copy.id = c.id; copy.align = c.align; copy.snapToLines = false;
+        cueCopies.set(c, m = { fit, copy, n: text.split('\n').length });
+      }
+      m.copy.line = Math.max(0, (limit - CUE_GAP - m.n * lineH - v.top) / v.height * 100);
+      return m.copy;
+    });
+    cues.forEach(c => t.removeCue(c));
+    copies.forEach(c => t.addCue(c));
+    saved = { track: t, cues, copies };
+  };
+  const sync = force => {
+    const slider = root.querySelector('media-time-slider');
+    const want = slider && (slider.hasAttribute('data-pointing') || slider.hasAttribute('data-dragging')) ? 'seek'
+      : box.hasAttribute('data-controls-visible') ? 'controls' : null;
+    if (want === level && force !== true) return;
+    level = want;
+    if (!want) restore();
+    else lift(want === 'seek' ? tipTop(slider) : barTop());
+  };
+  new MutationObserver(sync).observe(root, { subtree: true, attributes: true,
+    attributeFilter: ['data-pointing', 'data-dragging', 'data-controls-visible'] });
+  // a new player size, subtitle size, track or set of cues moves the targets: lift again
+  const refresh = () => { if (level) sync(true); };
+  new ResizeObserver(refresh).observe(video);
+  $('ccSize').addEventListener('change', refresh);
+  video.textTracks.addEventListener('change', refresh);
+  // a <track>'s cues finished loading (load doesn't bubble); wait for placeCues to trim the originals first
+  video.addEventListener('load', () => setTimeout(refresh), true);
+  document.fonts.ready.then(refresh);  // line breaks measured in a fallback font
+  sync();
+});
+
+/* ---------- homework: "I'm stuck here" ---------- */
+let homework = [], task = null, stuckAt = 0;
+const parts = (() => { try { return JSON.parse(store('parts')) || {}; } catch { return {}; } })();
+const partId = (set, q, p) => set.name + '|' + q.number + '|' + p.label;
+const partName = (q, p) => 'Question ' + q.number + (!p.label ? '' : /\d/.test(p.label) ? ' part ' + p.label : p.label);
+let exams = [];
+
+async function loadHomework() {
+  [homework, exams] = await Promise.all(['/api/homework', '/api/exams'].map(url =>
+    fetch(url).then(r => r.ok ? r.json() : []).catch(() => [])));
+  const courses = [...new Set([...homework, ...exams].map(h => h.course))];
+  $('hwCourse').replaceChildren(...courses.map(c => new Option(c, c)));
+  $('hwCourse').hidden = courses.length < 2;
+  if (courses.includes(store('hwCourse'))) $('hwCourse').value = store('hwCourse');
+  if (!homework.length) { showTab('results'); }
+  renderHomework(); showResume();
+}
+
+/* one question with its parts; heading is "Question 2" for homework, "Exam 2024 A · Question 2" for an exam */
+function questionBox(set, q, heading) {
+  const done = q.parts.filter(p => parts[partId(set, q, p)] === 'helped').length;
+  return el('div', { className: 'question' },
+    el('header', {}, el('b', { textContent: heading, dir: 'auto' }),
+      q.parts.length > 1 && el('small', { className: done === q.parts.length ? 'all' : '',
+        textContent: done === q.parts.length ? 'All parts done' : done + ' of ' + q.parts.length + ' done' })),
+    q.setup && el('p', { textContent: q.setup, dir: 'auto', title: q.setup }),
+    el('ol', { className: 'parts' }, ...q.parts.map(p => {
+      const id = partId(set, q, p), finished = parts[id] === 'helped';
+      const go = el('button', { type: 'button', textContent: 'I'm stuck here' });
+      go.addEventListener('click', () => stuck(set, q, p));
+      const li = el('li', { className: 'part' + (finished ? ' done' : ''), title: finished ? 'The explanation helped here' : '' },
+        el('span', { className: 'label', textContent: p.label || '•' }),
+        el('span', { className: 'title', textContent: p.title || p.text, title: p.text, dir: 'auto' }), go);
+      if (finished) { const c = icon('marker-check'); c.classList.add('check'); li.append(c); }
+      li.dataset.part = id;
+      return li;
+    })));
+}
+/* past exam questions, folded: the ones that need nothing taught after this week */
+function examBox(list, summary, open) {
+  const box = el('details', { className: 'exams', open }, el('summary', {}, summary, el('small', { textContent: ' (' + list.length + ')' })));
+  list.forEach(({ exam, q }) => {
+    const item = questionBox({ ...exam, week: q.week, exam: true }, q, exam.title + ' · Question ' + q.number);
+    if (q.later) item.querySelector('header').after(el('small', { className: 'needs', textContent: 'Requires: ' + [].concat(q.later).join(' · '), dir: 'auto' }));
+    box.append(item);
+  });
+  return box;
+}
+
+function renderHomework() {
+  const course = $('hwCourse').value;
+  const sets = homework.filter(h => h.course === course);
+  const examQs = exams.filter(e => e.course === course).flatMap(exam => exam.questions.map(q => ({ exam, q })));
+  const ready = examQs.filter(x => x.q.week != null), later = examQs.filter(x => x.q.week == null);
+  // a group per week, newest first: that week's problem sets, then the exam questions it completes
+  const weeks = [...new Set([...sets.map(s => s.week), ...ready.map(x => x.q.week)])].sort((a, b) => b - a);
+  if (!weeks.length) {
+    $('homework').replaceChildren(el('p', { className: 'empty' }, 'No homework yet. It appears after running run.bat. Meanwhile paste a question in "Search".'));
+    return;
+  }
+  const groups = weeks.map((week, n) => {
+    const own = sets.filter(s => s.week === week), fromExams = ready.filter(x => x.q.week === week);
+    const title = own[0]?.week_title.replace(/^(?:\u05e9\u05d1\u05d5\u05e2|week)\s*\d+\s*-\s*/i, '') || '';
+    const box = el('details', { className: 'set', open: n === 0 },
+      el('summary', {}, el('b', { textContent: week ? 'Week ' + week : 'Review', dir: 'auto' }),
+        el('span', { textContent: title, dir: 'auto', className: 'muted' })));
+    own.forEach(set => set.questions.forEach(q => box.append(questionBox(set, q, 'Question ' + q.number))));
+    if (fromExams.length) box.append(examBox(fromExams, 'Past-exam questions solvable from this week', !own.length));
+    return box;
+  });
+  if (later.length) {
+    const box = el('details', { className: 'set' }, el('summary', {}, el('b', { textContent: 'Later in the course' }),
+      el('span', { className: 'muted', textContent: 'Exam questions on topics not yet taught' })));
+    box.append(examBox(later, 'Questions solvable later in the course', true));
+    groups.push(box);
+  }
+  $('homework').replaceChildren(...groups);
+  markPart();
+}
+/* a hand-drawn marker loop around the part you are on; it draws in once, when you pick the part */
+/* drawn in the row's own pixels, so the stroke keeps one width and the pen-stroke reveal measures true */
+function loopPath(w, h) {
+  const x = f => (f * (w - 6) + 3).toFixed(1), y = f => (f * (h - 6) + 3).toFixed(1);
+  return `M${x(.06)} ${y(.07)}C${x(.32)} ${y(-.02)} ${x(.72)} ${y(.0)} ${x(.95)} ${y(.1)}`
+    + `C${x(1.0)} ${y(.18)} ${x(1.005)} ${y(.7)} ${x(.965)} ${y(.9)}`
+    + `C${x(.7)} ${y(1.03)} ${x(.3)} ${y(1.0)} ${x(.05)} ${y(.93)}`
+    + `C${x(-.005)} ${y(.8)} ${x(-.004)} ${y(.25)} ${x(.09)} ${y(.03)}`;
+}
+function drawLoop(li, fresh) {
+  li.querySelector('.loop')?.remove();
+  const w = li.clientWidth, h = li.clientHeight;
+  if (!w || !h) return;
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('loop'); if (fresh) svg.classList.add('draw');
+  path.setAttribute('d', loopPath(w, h)); path.setAttribute('pathLength', '1');
+  svg.append(path); li.append(svg);
+}
+const loopWatch = new ResizeObserver(entries => entries.forEach(e => e.target.getAttribute('aria-current') === 'true' && drawLoop(e.target, false)));
+function markPart(fresh) {
+  document.querySelectorAll('.part').forEach(li => {
+    const on = !!task && li.dataset.part === task.id;
+    li.setAttribute('aria-current', on);
+    if (on) { drawLoop(li, fresh); loopWatch.observe(li); } else { li.querySelector('.loop')?.remove(); loopWatch.unobserve(li); }
+  });
+}
+
+async function stuck(set, q, p) {
+  const id = partId(set, q, p);
+  task = { id, name: partName(q, p), title: p.title || '', text: p.text, setup: q.setup, set: set.name, seen: new Set(), shownAt: 0 };
+  stuckAt = performance.now();
+  parts[id] = parts[id] || 'stuck'; store('parts', JSON.stringify(parts));
+  markPart(true);
+  $('task').hidden = false;
+  $('taskTitle').textContent = task.title || task.name;
+  const done = q.parts.filter(x => parts[partId(set, q, x)] === 'helped').length;
+  $('taskWhere').replaceChildren(...[task.name, set.exam ? set.title : set.week ? 'Week exercise ' + set.week : 'Review exercise',
+    q.parts.length > 1 && done + ' of ' + q.parts.length + ' parts done'].filter(Boolean)
+    .map((t, i) => el('span', {}, (i ? ' · ' : ''), el('bdi', { textContent: t }))));
+  $('bg').hidden = true;  // filled with the clip's chapter once it plays
+  $('taskText').textContent = (q.setup ? q.setup + '\n\n' : '') + (p.label ? p.label + '. ' : '') + p.text;
+  $('more').open = false;
+  $('now').hidden = false;
+  $('now').textContent = 'Looking for the explanation in the lecture…';
+  $('help').hidden = true;
+  log({ event: 'stuck', part: id });
+  try {
+    const data = await ask({ q: (q.setup ? q.setup + '\n' : '') + (p.label ? p.label + '. ' : '') + p.text,
+      topics: [p.topic_he, p.topic_en].filter(Boolean), course: set.course, translate: !p.topic_en && $('translate').checked });
+    if (!task || task.id !== id) return;
+    results = data.results; words = highlightWords(data.variants);
+    showVariants(data.variants); $('count').textContent = results.length + ' clips, best first';
+    $('status').hidden = false; $('playAll').hidden = !results.length; renderResults();
+    if (!results.length) { $('now').textContent = 'No explanation found for this part. Try "Search" in your own words.'; return; }
+    showExplanation(0);
+  } catch {
+    $('now').textContent = 'Search failed. Make sure the search.bat window is still open, then try again.';
+  }
+}
+
+function showExplanation(i) {
+  task.seen.add(i); task.shownAt = i;
+  fromList = fromBrowse = false; queue = results.slice();
+  play(i);
+  helpMode(false);
+  $('help').hidden = false;
+  video.addEventListener('playing', () => {
+    if (stuckAt) { log({ event: 'playing', part: task?.id, rank: i, ms: Math.round(performance.now() - stuckAt) }); stuckAt = 0; }
+  }, { once: true });
+}
+
+function helpMode(asking) {
+  $('help').classList.toggle('asking', asking);
+  $('helpAsk').hidden = $('helpYes').hidden = $('helpUnclear').hidden = !asking;
+  $('helpOther').hidden = asking;
+}
+function askHelped() { helpMode(true); $('helpYes').focus({ preventScroll: true }); }
+
+/* another explanation: not a neighbour of one already shown; "still unclear" prefers a practice session */
+function nextExplanation(preferPractice) {
+  const near = (a, b) => a.key === b.key && Math.abs(a.start - b.start) < 300;
+  const fresh = results.map((r, i) => i).filter(i => !task.seen.has(i) && ![...task.seen].some(j => near(results[i], results[j])));
+  const pool = fresh.length ? fresh : results.map((r, i) => i).filter(i => !task.seen.has(i));
+  const pick = (preferPractice ? pool.find(i => results[i].kind === 'practice') : undefined) ?? pool[0];
+  if (pick === undefined) { $('now').hidden = false; $('now').textContent = 'These are all the explanations I found. Try "Search" in your own words.'; return; }
+  showExplanation(pick);
+}
+
+function endTask(outcome) {
+  log({ event: 'outcome', part: task.id, outcome, rank: task.shownAt, tried: task.seen.size });
+  if (outcome === 'helped') { parts[task.id] = 'helped'; store('parts', JSON.stringify(parts)); }
+  const id = task.id;
+  task = null; video.pause();
+  $('task').hidden = $('help').hidden = $('bg').hidden = true;
+  showTab('homework'); renderHomework();
+  document.querySelector(`.part[data-part="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' });
+}
+$('helpYes').addEventListener('click', () => endTask('helped'));
+$('helpBack').addEventListener('click', () => endTask('back'));
+$('helpOther').addEventListener('click', () => { log({ event: 'not-this', part: task.id, rank: task.shownAt }); nextExplanation(false); });
+$('helpUnclear').addEventListener('click', () => { log({ event: 'unclear', part: task.id, rank: task.shownAt }); nextExplanation(true); });
+$('hwCourse').addEventListener('change', () => { store('hwCourse', $('hwCourse').value); renderHomework(); });
+
+/* ---------- recordings: every lecture and tutorial, by week ---------- */
+let lectures = null, lecturesLoad = null;
+let browseKind = store('browseKind') === 'practice' ? 'practice' : 'lecture';
+const weekLabel = w => w == null ? 'No week' : w ? 'Week ' + w : 'Micro 1 review';
+/* identical titles in one course get a running number, in server order (before any filter or sort) */
+function numberTitles(list) {
+  const count = {}, seen = {};
+  list.forEach(l => { const k = l.course + '\n' + l.title; count[k] = (count[k] || 0) + 1; });
+  return list.map(l => {
+    const k = l.course + '\n' + l.title;
+    return { ...l, label: count[k] > 1 ? l.title + ' · ' + (seen[k] = (seen[k] || 0) + 1) : l.title };
+  });
+}
+/* weeks ascending (0 = review first), the unknown week last; inside a week server order, partial recordings last */
+function groupByWeek(list) {
+  const weeks = [...new Set(list.map(l => l.week))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity));
+  return weeks.map(week => ({ week, items: list.filter(l => l.week === week).sort((a, b) => !!a.skipped - !!b.skipped) }));
+}
+/* the queue for one recording: a clip per chapter, or one clip for the whole recording; no moment to jump to */
+function queueOf(lec) {
+  const clip = (start, end, chapter) => ({ key: lec.key, start, end, title: lec.label || lec.title, course: lec.course,
+    length: lec.length, week: lec.week, kind: lec.kind, chapter, text: '' });
+  const clips = lec.chapters.length
+    ? lec.chapters.map(c => clip(c.start, c.end, { title: c.title, summary: c.summary || '', start: c.start }))
+    : [clip(0, lec.length, null)];
+  // a clip already saved is the same clip: edits, S and "watched" apply to it, as in search
+  return clips.map(c => { const id = idOf(c); return saved.find(s => s.id === id) || c; });
+}
+
+function loadLectures() {
+  if (lecturesLoad) return lecturesLoad;
+  $('browse').replaceChildren(el('p', { className: 'empty' }, 'Loading recordings…'));  // also on a retry after a failure
+  // only a failed fetch is caught here; an error while rendering surfaces in the console
+  return lecturesLoad = fetch('/api/lectures').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(list => {
+      lectures = numberTitles(list);
+      const courses = [...new Set(lectures.map(l => l.course))];
+      $('browseCourse').replaceChildren(...courses.map(c => new Option(c, c)));
+      $('browseCourse').hidden = courses.length < 2;
+      const want = [store('browseCourse'), store('hwCourse')].find(c => courses.includes(c));
+      if (want) $('browseCourse').value = want;
+      renderBrowse();
+    }, () => {
+      lecturesLoad = null;  // try again the next time the tab opens
+      $('browse').replaceChildren(el('p', { className: 'empty' }, 'Could not load the recordings list. Make sure search.bat is still open.'));
+    });
+}
+
+function recRow(lec, open) {
+  const n = lec.chapters.length;
+  const meta = [Math.round(lec.length / 60) + ' min', n ? (n === 1 ? '1 chapter' : n + ' chapters') : 'No chapters',
+    lec.skipped && 'Partial recording'].filter(Boolean).join(' · ');
+  const list = el('ol', { className: 'clips chapters' }, ...queueOf(lec).map((c, i) => {
+    const b = el('button', { type: 'button', className: 'open', title: c.chapter ? c.chapter.summary : '' },
+      el('time', { textContent: clock(c.start) }), el('span', { textContent: c.chapter ? c.chapter.title : 'Whole lecture', dir: 'auto' }));
+    b.addEventListener('click', () => { store('browseLast', lec.key); start(queueOf(lec), i, true); });
+    const li = el('li', { className: 'clip' }, b);
+    li.dataset.id = c.id;
+    return li;
+  }));
+  const box = el('details', { className: 'rec', open },
+    el('summary', {}, el('span', { className: 'name', textContent: lec.label, title: lec.label, dir: 'auto' }),
+      el('small', { textContent: meta })), list);
+  box.dataset.key = lec.key;
+  return box;
+}
+
+function renderBrowse() {
+  if (!lectures) return;
+  const mine = lectures.filter(l => l.course === $('browseCourse').value);
+  for (const [id, kind] of [['browseLecture', 'lecture'], ['browsePractice', 'practice']]) {
+    $(id).setAttribute('aria-pressed', browseKind === kind);
+    $(id).querySelector('small').textContent = mine.filter(l => l.kind === kind).length;
+  }
+  const groups = groupByWeek(mine.filter(l => l.kind === browseKind));
+  if (!groups.length) {
+    $('browse').replaceChildren(el('p', { className: 'empty' },
+      browseKind === 'practice' ? 'No recorded tutorials in this course yet.' : 'No recorded lectures in this course yet.'));
+    return;
+  }
+  const last = store('browseLast');
+  const at = Math.max(0, groups.findIndex(g => g.items.some(l => l.key === last)));
+  $('browse').replaceChildren(...groups.map((g, n) => {
+    const count = g.items.length === 1 ? '1 recording' : g.items.length + ' recordings';
+    return el('details', { className: 'set', open: n === at },
+      el('summary', {}, el('b', { textContent: weekLabel(g.week) }), el('span', { className: 'muted', textContent: count })),
+      ...g.items.map(l => recRow(l, l.key === last)));
+  }));
+  markCurrent();
+}
+$('browseCourse').addEventListener('change', () => { store('browseCourse', $('browseCourse').value); renderBrowse(); });
+for (const [id, kind] of [['browseLecture', 'lecture'], ['browsePractice', 'practice']])
+  $(id).addEventListener('click', () => { browseKind = kind; store('browseKind', kind); renderBrowse(); });
+
+/* ---------- continue where you stopped ---------- */
+let lastSave = 0;
+video.addEventListener('timeupdate', () => {
+  const r = current();
+  if (!r || video.paused || Date.now() - lastSave < 5000) return;
+  lastSave = Date.now(); markChapter();
+  store('resume', JSON.stringify({ clip: r, t: video.currentTime, task: task && { name: task.name, title: task.title } }));
+});
+function showResume() {
+  let state = null;
+  try { state = JSON.parse(store('resume')); } catch {}
+  $('resume').hidden = !state;
+  if (!state) return;
+  const what = state.task ? state.task.name + (state.task.title ? ': ' + state.task.title : '') + ' · ' : '';
+  $('resumeText').textContent = what + state.clip.title + ' · ' + clock(state.t);
+  $('resumeGo').onclick = async () => {
+    $('resume').hidden = true;
+    // a recording from the recordings tab (no transcript text, no task) comes back with all its chapters
+    const browsed = !state.task && !state.clip.text;
+    if (browsed && !lectures) {
+      const was = current();
+      await loadLectures();
+      if (current() !== was || task) return;  // the user started something else while the list loaded
+    }
+    const lec = browsed && lectures?.find(l => l.key === state.clip.key);
+    if (lec) {
+      const list = queueOf(lec);
+      start(list, Math.max(0, list.findLastIndex(c => c.start <= state.t)), true);
+    } else { fromList = fromBrowse = false; queue = [state.clip]; play(0); }
+    video.addEventListener('loadedmetadata', () => video.currentTime = state.t, { once: true });
+    if (loaded === state.clip.key && video.readyState >= 1) setTimeout(() => video.currentTime = state.t, 0);
+    log({ event: 'resume' });
+  };
+}
+$('resumeHide').addEventListener('click', () => $('resume').hidden = true);
+
+/* ---------- tabs, controls, keys ---------- */
+function showTab(name) {
+  for (const [tab, panel] of [['tabHomework', 'homeworkPanel'], ['tabResults', 'resultsPanel'], ['tabBrowse', 'browsePanel'], ['tabList', 'listPanel']]) {
+    const on = panel.startsWith(name);
+    $(panel).hidden = !on; $(tab).setAttribute('aria-selected', on);
+  }
+  if (name === 'browse') loadLectures();
+}
+$('tabHomework').addEventListener('click', () => showTab('homework'));
+$('tabResults').addEventListener('click', () => showTab('results'));
+$('tabBrowse').addEventListener('click', () => showTab('browse'));
+$('tabList').addEventListener('click', () => showTab('list'));
+$('form').addEventListener('submit', e => { e.preventDefault(); search(null); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) $('form').requestSubmit(); });
+$('translate').addEventListener('change', () => store('translate', $('translate').checked ? 'on' : 'off'));
+$('again').addEventListener('click', () => {
+  const chosen = [...$('variants').querySelectorAll('input:checked')].map(i => i.value);
+  if ($('extra').value.trim()) chosen.push($('extra').value.trim());
+  $('extra').value = '';
+  if (chosen.length) search(chosen);
+  else $('warning').textContent = 'Check at least one variant.';
+});
+$('extra').addEventListener('keydown', e => { if (e.key === 'Enter') $('again').click(); });
+$('playAll').addEventListener('click', () => start(results, 0));
+$('playList').addEventListener('click', () => start(saved, 0));
+$('clearList').addEventListener('click', () => { const before = saved.slice(); saved.length = 0; changed(); offerUndo('List cleared', before); });
+$('undoButton').addEventListener('click', () => { saved.splice(0, saved.length, ...undoState); $('undo').hidden = true; changed(); });
+$('prev').addEventListener('click', () => play(pos - 1));
+$('next').addEventListener('click', () => play(pos + 1));
+$('replay').addEventListener('click', () => play(pos));
+$('auto').checked = store('autoNext') === 'on';  // off unless the viewer turns it on
+$('auto').addEventListener('change', () => store('autoNext', $('auto').checked ? 'on' : 'off'));
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest('textarea, input[type=text], select')) return;
+  const keys = {
+    KeyN: () => $('next').disabled || play(pos + 1),
+    KeyP: () => $('prev').disabled || play(pos - 1),
+    KeyJ: () => video.currentTime -= 10,
+    KeyL: () => video.currentTime += 10,
+    KeyS: () => current() && add(current()),
+    Period: () => stepSpeed(1),
+    Comma: () => stepSpeed(-1),
+    BracketLeft: () => goChapter(-1),
+    BracketRight: () => goChapter(1),
+    KeyC: toggleCc,
+    KeyF: toggleFull,
+  };
+  // inside the player its own shortcuts already handle these
+  if (e.target.closest('video-player') && ['KeyJ', 'KeyL', 'KeyC', 'KeyF', 'Comma', 'Period'].includes(e.code)) return;
+  if (keys[e.code]) { e.preventDefault(); keys[e.code](); }
+});
+
+renderList();
+setSpeed(speed);
+$('more').open = store('more') === 'open';
+$('more').addEventListener('toggle', () => { if (!task) store('more', $('more').open ? 'open' : 'closed'); });
+loadHomework();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+[
+  {
+    "key": "example-lecture-1",
+    "start": 0,
+    "end": 600,
+    "course": "Example Course",
+    "week": 1,
+    "lecture": "Lecture 1",
+    "title": "Introduction",
+    "label": "core",
+    "confidence": 0.95,
+    "evidence": "Defines the core concept and notation",
+    "stratum": "random",
+    "source": "you"
+  },
+  {
+    "key": "example-lecture-1",
+    "start": 600,
+    "end": 1200,
+    "course": "Example Course",
+    "week": 1,
+    "lecture": "Lecture 1",
+    "title": "Anecdote then concept",
+    "label": "mixed",
+    "story": [[600, 780]],
+    "confidence": 0.9,
+    "evidence": "Story from 600-780, concept explained after",
+    "stratum": "random",
+    "source": "you"
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "_comment": "Example adapter: the original author's Reichman University Moodle + Panopto setup, kept as a worked example. Copy its 'courses' list into your config.json and set downloader to 'reichman' to use it. Panopto folder IDs are not credentials, but keep your own .env out of git.",
+  "downloader": "reichman",
+  "courses": [
+    {
+      "name": "Microeconomics 2 (example course name)",
+      "panopto_url": "https://your-university.cloud.panopto.eu/Panopto/Pages/Sessions/List.aspx#folderID=%22PASTE-YOUR-FOLDER-ID%22"
+    },
+    {
+      "name": "Microeconomics 3 (example course name)",
+      "panopto_url": "https://your-university.cloud.panopto.eu/Panopto/Pages/Sessions/List.aspx#folderID=%22PASTE-YOUR-FOLDER-ID%22"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+# Secrets & credentials — never commit
+.env
+Cookies.txt
+panopto_cookies.txt
+*.gguf
+
+# Personal notes — never publish
+CV_BULLETS.md
+
+# Local config (your paths) — template is config.example.json
+config.json
+
+# Your own hand-labeled data — example templates ship with the repo
+chapter_labels.json
+exam_later.json
+
+# Course material (personal data, downloaded by run.bat — never in the repo)
+courses/
+moodle2027_a/
+lectures/
+*.mp4
+*.srt
+*.pdf
+*.docx
+
+# Generated media & caches
+solution_videos/out/
+solution_videos/voice_lines/
+out/
+__pycache__/
+*.pyc
+.pytest_cache/
+.cache/
+
+# Local app state
+usage.jsonl
+chapter_labels.json.bak
+
+# Binaries / tooling dumps
+chromedriver.exe
+repomix-output.xml
+*.tmp
