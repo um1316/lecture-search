@@ -66,9 +66,12 @@ to a local `usage.jsonl` and nowhere else. The only network call at search
 time is the optional, disclosed query translation (opt-out in the UI).
 
 **Second system in this repo:** `solution_videos/` — silent, step-by-step
-animated solution videos (Manim). Every LaTeX step is verified with SymPy
-(equivalence under the givens, fact checks, timeouts treated as "unknown,
-never wrong") before rendering, so incorrect math cannot ship.
+animated solution videos (Manim) authored as **JSON data files**
+(`solution_videos/data/example.json`), rendered by a local pipeline in which
+no LLM or hosted AI participates: SymPy verifies every step before rendering
+(equivalence under the givens; timeouts are "unknown", never "correct"), then
+Manim renders and ffmpeg joins with chapters. Narration is optional.
+See `solution_videos/README.md`.
 
 ## Run it
 

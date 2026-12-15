@@ -36,9 +36,9 @@
                         │  localStorage: saved clips, part progress, playback speed, resume     │
                         └──────────────────────────────────────────────────────────────────────┘
 
-  solution_videos/ (independent): Part/Step model → SymPy checker (mathcheck.py) → Manim render
-  (kit.py / render.py) → chaptered MP4 (join.py). Author your own Part/Step scripts
-  (demo: solution_videos/tests/demo_scene.py).
+  solution_videos/ (independent): JSON part spec (data.py) → SymPy checker (mathcheck.py)
+  → Manim render (kit.py / render.py / build.py) → chaptered MP4 (join.py).
+  No LLM participates at any step; narration optional (voice.py, ElevenLabs).
 ```
 
 ## Ingestion is pluggable (universal by default)

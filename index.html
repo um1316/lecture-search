@@ -955,7 +955,7 @@ function questionBox(set, q, heading) {
     q.setup && el('p', { textContent: q.setup, dir: 'auto', title: q.setup }),
     el('ol', { className: 'parts' }, ...q.parts.map(p => {
       const id = partId(set, q, p), finished = parts[id] === 'helped';
-      const go = el('button', { type: 'button', textContent: 'I'm stuck here' });
+      const go = el('button', { type: 'button', textContent: "I'm stuck here" });
       go.addEventListener('click', () => stuck(set, q, p));
       const li = el('li', { className: 'part' + (finished ? ' done' : ''), title: finished ? 'The explanation helped here' : '' },
         el('span', { className: 'label', textContent: p.label || '•' }),

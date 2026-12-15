@@ -6,7 +6,8 @@ e.g. python -m solution_videos.join solution_videos/out/micro2/PS01 \
          solution_videos/out/micro2/PS01/PS01.mp4 \
          solution_videos.scripts.micro2_ps01.q1a solution_videos.scripts.micro2_ps01.q1b
 
-Each module holds one PartScene subclass; its video is <ps_dir>/<SceneClass>.mp4.
+Each source (module or .json part spec) holds one part; its video is
+<ps_dir>/<SceneClass>.mp4 for modules, <ps_dir>/<stem>.mp4 for JSON specs.
 Parts are joined in the order given and re-encoded (stream copy left non-monotonic DTS
 at part boundaries),
 with one chapter per part titled "Question N Part X · title".
@@ -23,12 +24,20 @@ from solution_videos.kit import PartScene
 from solution_videos.render import video_seconds
 
 
-def scene_of(module_name: str) -> type[PartScene]:
-    module = importlib.import_module(module_name)
+def scene_of(source: str) -> type[PartScene]:
+    """PartScene subclass for a module name, or a scene built from a JSON part spec
+    (solution_videos.data). JSON scenes are named after the file stem, so their
+    video is <ps_dir>/<stem>.mp4 (python -m solution_videos.build <spec>.json <that>)."""
+    if source.endswith(".json"):
+        from solution_videos.data import load_part
+        stem = Path(source).stem
+        return type(f"{stem[0].upper() + stem[1:]}Built", (PartScene,),
+                    {"part": load_part(source)})
+    module = importlib.import_module(source)
     scenes = [obj for obj in vars(module).values()
               if isinstance(obj, type) and issubclass(obj, PartScene) and obj is not PartScene]
     if len(scenes) != 1:
-        raise ValueError(f"{module_name}: expected one PartScene subclass, found {len(scenes)}")
+        raise ValueError(f"{source}: expected one PartScene subclass, found {len(scenes)}")
     return scenes[0]
 
 

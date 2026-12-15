@@ -1,0 +1,41 @@
+{
+  "_comment": "Example part spec. Copy it, edit the steps, run: python -m solution_videos.build solution_videos/data/example.json out.mp4 --check-only",
+  "course": "demo",
+  "ps": "PS01",
+  "question": 1,
+  "part": "a",
+  "title": "Efficient allocation",
+  "question_text": [
+    "Given two agents with utility functions.",
+    "Find the contract curve."
+  ],
+  "givens": ["Eq(x2, 8 - x1)", "Eq(y2, 10 - y1)"],
+  "solve_for": "y1",
+  "steps": [
+    {
+      "explain": "Equate the two agents' marginal rates of substitution",
+      "tex": "\\frac{y_1}{x_1} = \\frac{2y_2}{x_2}",
+      "kind": "equiv",
+      "sym": "Eq(y1/x1, 2*(10-y1)/(8-x1))"
+    },
+    {
+      "explain": "Substitute the resource constraints",
+      "tex": "\\frac{y_1}{x_1} = \\frac{2(10-y_1)}{8-x_1}",
+      "highlight": "10-y_1",
+      "reminder": "Reminder: x2 = 8 - x1"
+    },
+    {
+      "explain": "Cross-multiply and expand brackets",
+      "tex": "\\frac{y_1(8 - x_1)}{x_1} = 2(10 - y_1)"
+    },
+    {
+      "explain": "Isolate y1",
+      "tex": "y_1 = \\frac{20x_1}{8 + x_1}",
+      "highlight": "20x_1"
+    },
+    {
+      "explain": "Differentiate x^2 to get -x1 + 3 and set lambda = 2",
+      "reminder": "Reminder: lambda = 2 and (8 - x1)"
+    }
+  ]
+}

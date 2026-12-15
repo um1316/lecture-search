@@ -1,8 +1,10 @@
-"""ElevenLabs narration for solution videos.
+"""Optional narration: ElevenLabs text-to-speech for solution videos.
 
-The key is read from the ELEVENLABS_API_KEY environment variable (the owner sets it; never stored
-here). manimgx caches every spoken line in `voice/` beside the scene file, keyed by its text, so a
-re-render spends no credits; only new or changed lines are spoken.
+Silent by default — nothing here runs unless you opt in. The key comes from
+ELEVENLABS_API_KEY (never stored); voice and language are ELEVENLABS_VOICE_ID
+and ELEVENLABS_LANG (default "he"). manimgx caches every spoken line in
+`voice/` beside the scene file, keyed by its text, so a re-render spends no
+credits; only new or changed lines are spoken.
 
     python -m solution_videos.voice check    # credits left, available models and voices
 """
@@ -19,7 +21,8 @@ import manimgx as m
 
 API = "https://api.elevenlabs.io/v1"
 MODEL = os.environ.get("ELEVENLABS_MODEL", "eleven_v3")
-VOICE_ID = os.environ.get("ELEVENLABS_VOICE_ID", "l7Q9rbdCC6j3J5dNlOOg")  # Itamar (owner's pick)
+VOICE_ID = os.environ.get("ELEVENLABS_VOICE_ID", "")
+LANG = os.environ.get("ELEVENLABS_LANG", "he")
 
 
 LINES = Path(__file__).parent / "voice_lines"  # one mp3 per spoken line, named by its text
@@ -57,7 +60,7 @@ def elevenlabs(text: str) -> m.Speech:
     if not VOICE_ID:
         raise RuntimeError("set ELEVENLABS_VOICE_ID (see: python -m solution_videos.voice check)")
     audio = _request(f"/text-to-speech/{VOICE_ID}?output_format=mp3_44100_128",
-                     {"text": text, "model_id": MODEL, "language_code": "he"})
+                     {"text": text, "model_id": MODEL, "language_code": LANG})
     return m.Speech(audio, text=text)
 
 
@@ -67,7 +70,7 @@ def check() -> None:
           f"{sub.get('character_limit')} credits used")
     for model in json.loads(_request("/models")):
         langs = {lang.get("language_id") for lang in model.get("languages", [])}
-        if "he" in langs:
+        if LANG in langs:
             print(f"model {model['model_id']} speaks Hebrew (cost x{model.get('token_cost_factor')})")
     for v in json.loads(_request("/voices")).get("voices", [])[:40]:
         labels = v.get("labels") or {}
