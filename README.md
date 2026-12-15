@@ -5,33 +5,70 @@ exact minute of the recording that teaches it plays, from where the explanation 
 
 Local and offline (Flask on `127.0.0.1:8765`, Video.js player). No accounts, no telemetry.
 
-## Features
+## Demo
 
-- **"I'm stuck here"** — best matching lecture moment for a homework part, starts at the
-  slide change / chapter start, with one line of course context.
-- **Free search** — paste a question or topic (Hebrew or English); ranked clips with
-  matched text highlighted and what's on screen.
-- **Recordings browser, saved clip list, resume, past exams placed by first solvable week.**
-- **Story-minutes filter (opt-in)** — flags admin/chatter stretches; enabled per course
-  only if a leave-one-week-out evaluation passes.
+Screenshots from a mock server with synthetic data (no GPU or course files needed
+to look at the UI):
 
-## How search works
+![Homework: press "I'm stuck here" on a part](docs/assets/demo-homework.png)
 
-```
-question → query variants (translation, keywords, paraphrases, asked part)
-  ├─ BGE-M3 embeddings    meaning search, 60s passages / 30s step
-  ├─ BM25                 exact words, morphology-aware
-  ├─ slide OCR            what was on screen at each moment
-  └─ chapter titles       LLM-written, vote for best moment inside
-  → Reciprocal Rank Fusion → cross-encoder reranker (BGE v2)
-  → clip starts ≤90s before the match, never across a chapter edge
-```
+![The explanation plays from where it begins, with context and background](docs/assets/demo-playing.png)
 
-Bad recordings are excluded by measurement (audio level, silence, transcript
-quality, duplicate detection — `lecture_quality.py`).
+![Free search: ranked clips with the matched text and the slide highlighted](docs/assets/demo-search.png)
 
-Also in this repo: `solution_videos/` — animated solution videos (Manim) whose
-every math step is verified with SymPy before rendering (`mathcheck.py`).
+## Architecture
+
+![Architecture](docs/assets/architecture.png)
+
+**Ingestion (optional).** Course material arrives one of two ways: an LMS adapter
+(Moodle + Panopto, `update_cookies_and_run_moodle_dl.py`) or manually — drop
+videos plus `.srt`/`.vtt` subtitle sidecars and problem-set PDFs into
+`courses/<course>/lectures/` (verify with `python ingest.py`). Transcription
+of uncaptioned recordings uses faster-whisper with a user-selectable model
+(`whisper_model` in `config.json`; GPU by default, CPU if set).
+
+**Preparation (`prepare.py`).** Incremental — every step caches by file
+fingerprint and skips finished work; one failed step never blocks the others.
+
+| Step | Module | Output |
+|---|---|---|
+| Slide index | `screen_index.py` | frames matched to slides, OCR text per video |
+| Quality gate | `lecture_quality.py` | per-recording score; bad recordings excluded from search, still listed as partial |
+| Problem sets | `homework.py` | PDFs split into questions/parts; each part described in the course's words (local LLM) |
+| Chapters | `chapters.py` | boundaries at slide changes, LLM title + summary per chapter |
+| Past exams | `exams.py` | questions placed under the first week they can be solved; "not yet" topics listed |
+
+**Index.** Transcript captions become 60-second passages at a 30-second step
+(overlap, so explanations are never split at their start). Each passage is
+embedded (BGE-M3, GPU) and indexed for BM25. BM25 is morphology-aware
+(language packs in `languages/`): prefixed word forms also match the bare word.
+
+**Query path.** One query becomes several variants — original, translation,
+keyword form, paraphrase, asked part (`query_variants.py`) — each an independent
+ranking vote. Four signals vote per variant: dense (meaning), BM25 (words),
+screen/OCR text (what was on the slide — ranked separately from speech), and
+chapter titles. Votes fuse with Reciprocal Rank Fusion (k=60, top 60 per
+ranking); the best 50 are re-scored by a cross-encoder reranker (BGE v2) that
+reads question + passage together, and the final order fuses rerank score
+with merged rank.
+
+**Clip resolution.** A match is not a clip start. The clip begins at the first
+slide change or chapter start up to 90 seconds before the match (never in the
+previous chapter), minus up to 2 caption lines of framing — so playback starts
+where the explanation begins. Lecture vs. tutorial recordings are distinguished
+(tutorials solve exercises; lectures explain ideas) and the UI can switch
+between "the idea" and "how it's solved" explanations.
+
+**App.** Flask serves JSON APIs + video with HTTP Range on localhost only.
+The browser UI (`index.html`, single file, no build) keeps homework progress,
+saved clips, playback speed and resume state in `localStorage`. Usage events go
+to a local `usage.jsonl` and nowhere else. The only network call at search
+time is the optional, disclosed query translation (opt-out in the UI).
+
+**Second system in this repo:** `solution_videos/` — silent, step-by-step
+animated solution videos (Manim). Every LaTeX step is verified with SymPy
+(equivalence under the givens, fact checks, timeouts treated as "unknown,
+never wrong") before rendering, so incorrect math cannot ship.
 
 ## Run it
 
@@ -46,8 +83,8 @@ my-courses/
 2. Drop in files; run `python ingest.py` to verify the layout.
 3. `python prepare.py` (indexing), then `search.bat` → http://127.0.0.1:8765
 
-Details: [ARCHITECTURE.md](ARCHITECTURE.md) · setup per venv in
-`requirements.txt` / `requirements-search.txt` · tests: `pytest tests/ solution_videos/tests/ -q`
+Setup per venv: `requirements.txt` / `requirements-search.txt`.
+Tests: `pytest tests/ solution_videos/tests/ -q`.
 
 ## Config highlights
 
